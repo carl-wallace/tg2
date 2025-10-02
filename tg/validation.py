@@ -1,3 +1,5 @@
+import inspect
+
 from tg.configuration.utils import TGConfigError
 
 from .i18n import lazy_ugettext
@@ -85,11 +87,41 @@ class _ValidationIntent(object):
         elif hasattr(validators, "validate") and getattr(
             self, "needs_controller", False
         ):
-            # An object with a "validate" method - call it with the parameters
-            validated_params = validators.validate(method, params)
+            if "state" not in inspect.signature(validators.validate).parameters:
+                # An object with a "validate" method - call it with the parameters
+                validated_params = validators.validate(method, params)
+            else:
+                from .i18n import _formencode_gettext, lazy_ugettext
+
+                try:
+                    from formencode.api import Validator as _FormEncodeValidator
+                    from formencode import Schema as _FormEncodeSchema
+                except ImportError:  # pragma: no cover
+                    class _FormEncodeValidator(object):
+                        """FormEncode Validator"""
+
+                    class _FormEncodeSchema(object):
+                        """FormEncode Schema"""
+                formencode_state = type('state', (), {'_': staticmethod(_formencode_gettext)})
+                validated_params = validators.validate(method, params, formencode_state)
         elif hasattr(validators, "validate"):
-            # An object with a "validate" method - call it with the parameters
-            validated_params = validators.validate(params)
+            if "state" not in inspect.signature(validators.validate).parameters:
+                # An object with a "validate" method - call it with the parameters
+                validated_params = validators.validate(params)
+            else:
+                from .i18n import _formencode_gettext, lazy_ugettext
+
+                try:
+                    from formencode.api import Validator as _FormEncodeValidator
+                    from formencode import Schema as _FormEncodeSchema
+                except ImportError:  # pragma: no cover
+                    class _FormEncodeValidator(object):
+                        """FormEncode Validator"""
+
+                    class _FormEncodeSchema(object):
+                        """FormEncode Schema"""
+                formencode_state = type('state', (), {'_': staticmethod(_formencode_gettext)})
+                validated_params = validators.validate(params, formencode_state)
         else:
             schema_class = validators.__class__
             validation_function = None
